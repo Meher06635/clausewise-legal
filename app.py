@@ -1,49 +1,29 @@
 from dotenv import load_dotenv
 import os
-import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, session, flash
-from werkzeug.security import generate_password_hash, check_password_hash
+from pydantic import ValidationError
 from groq import Groq
 import fitz  # PyMuPDF
 from docx import Document
 
+from models import db, User, History
+from schemas import UserSignup, UserLogin
+
+load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "supersecretkey")
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get("DATABASE_URL", "sqlite:///clausewise.db")
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-DB_FILE = "users.db"
-load_dotenv() 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")  # keep keys out of code
-MODEL_NAME = os.environ.get("GROQ_MODEL", "llama3-8b-8192")
+db.init_app(app)
+
+with app.app_context():
+    db.create_all()
+
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
+MODEL_NAME = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
-
-# -------- DB --------
-def init_db():
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE,
-            email TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL
-        )
-    """)
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            filename TEXT,
-            clause TEXT,
-            risks TEXT,
-            summary TEXT,
-            created_at TEXT DEFAULT (datetime('now')),
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
-    conn.commit()
-    conn.close()
-init_db()
 
 # -------- Helpers --------
 def extract_text_from_file(path: str) -> str:
@@ -58,16 +38,19 @@ def extract_text_from_file(path: str) -> str:
 def groq_analyze(prompt: str) -> str:
     if not client:
         return "(Groq API key not set)"
-    r = client.chat.completions.create(
-        model=MODEL_NAME,
-        messages=[
-            {"role": "system", "content": "You are a legal document analysis assistant."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.3,
-        max_tokens=500,
-    )
-    return r.choices[0].message.content
+    try:
+        r = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[
+                {"role": "system", "content": "You are a legal document analysis assistant."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+            max_tokens=500,
+        )
+        return r.choices[0].message.content
+    except Exception as e:
+        return f"Error communicating with AI: {str(e)}"
 
 def analyze_document(text: str) -> tuple[str, str, str]:
     clause_prompt = "Provide a concise clause-by-clause explanation (max 3 sentences per clause):\n" + text
@@ -88,62 +71,50 @@ def about():
 def dashboard():
     if "user_id" not in session:
         return redirect(url_for("login"))
-    return render_template("dashboard.html", username=session.get("username"))
+    user = User.query.get(session["user_id"])
+    return render_template("dashboard.html", username=user.username if user else "User")
 
-# ---- Signup (session-based app) ----
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-        confirm = request.form.get("confirm", "")
-
-        if password != confirm:
-            flash("Passwords do not match!", "danger")
-            return redirect(url_for("signup"))
-        if not username or not email:
-            flash("Username and Email are required.", "danger")
-            return redirect(url_for("signup"))
-
-        hashed = generate_password_hash(password)
         try:
-            conn = sqlite3.connect(DB_FILE)
-            c = conn.cursor()
-            c.execute(
-                "INSERT INTO users (username, email, password) VALUES (?, ?, ?)",
-                (username, email, hashed),
-            )
-            conn.commit()
-            conn.close()
+            data = UserSignup(**request.form.to_dict())
+            if User.query.filter_by(username=data.username).first() or \
+               User.query.filter_by(email=data.email).first():
+                flash("⚠️ Username or Email already exists.", "danger")
+                return redirect(url_for("signup"))
+            
+            new_user = User(username=data.username, email=data.email)
+            new_user.set_password(data.password)
+            db.session.add(new_user)
+            db.session.commit()
+            
             flash("✅ Signup successful! Please log in.", "success")
             return redirect(url_for("login"))
-        except sqlite3.IntegrityError:
-            flash("⚠️ Username or Email already exists.", "danger")
+        except ValidationError as e:
+            for error in e.errors():
+                msg = error['msg']
+                loc = error['loc'][0]
+                flash(f"Error in {loc}: {msg}", "danger")
+        except Exception as e:
+            flash(f"An error occurred: {str(e)}", "danger")
+            
     return render_template("signup.html")
 
-# ---- Login (fixes `identity` bug) ----
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        # user can type either username OR email in the same field
         identity = (request.form.get("username") or request.form.get("email") or "").strip().lower()
         password = request.form.get("password", "")
-
-        conn = sqlite3.connect(DB_FILE)
-        c = conn.cursor()
-        c.execute(
-            "SELECT id, username, email, password FROM users WHERE lower(email) = ? OR lower(username) = ?",
-            (identity, identity),
-        )
-        user = c.fetchone()
-        conn.close()
-
-        if user and check_password_hash(user[3], password):
-            session["user_id"] = user[0]
-            session["username"] = user[1] or user[2]
+        
+        user = User.query.filter((User.username == identity) | (User.email == identity)).first()
+        
+        if user and user.check_password(password):
+            session["user_id"] = user.id
+            session["username"] = user.username
             flash("✅ Logged in successfully!", "success")
             return redirect(url_for("dashboard"))
+        
         flash("❌ Invalid credentials.", "danger")
     return render_template("login.html")
 
@@ -153,94 +124,82 @@ def logout():
     flash("✅ Logged out successfully.", "success")
     return redirect(url_for("home"))
 
-# ---- Upload & Analyze ----
 @app.route("/upload", methods=["GET", "POST"])
 def upload():
     if "user_id" not in session:
         return redirect(url_for("login"))
 
     if request.method == "POST":
+        if not GROQ_API_KEY or GROQ_API_KEY == "your_groq_api_key_here":
+            flash("⚠️ Groq API key is not set. Please configure it in the .env file.", "warning")
+            return redirect(url_for("upload"))
+            
         file = request.files.get("document")
         if not file or not file.filename:
             flash("Please choose a file.", "warning")
             return redirect(url_for("upload"))
-        os.makedirs("uploads", exist_ok=True)
-        path = os.path.join("uploads", file.filename)
+        
+        uploads_dir = os.path.join(app.root_path, "uploads")
+        os.makedirs(uploads_dir, exist_ok=True)
+        path = os.path.join(uploads_dir, file.filename)
         file.save(path)
+        
         try:
             text = extract_text_from_file(path)
             clause, risks, summary = analyze_document(text)
-            with sqlite3.connect(DB_FILE) as conn:
-                c = conn.cursor()
-                c.execute(
-                    "INSERT INTO history (user_id, filename, clause, risks, summary) VALUES (?, ?, ?, ?, ?)",
-                    (session["user_id"], file.filename, clause, risks, summary),
-                )
-                hid = c.lastrowid
-                conn.commit()
-            return redirect(url_for("history_detail", history_id=hid))
+            
+            new_history = History(
+                user_id=session["user_id"],
+                filename=file.filename,
+                clause=clause,
+                risks=risks,
+                summary=summary
+            )
+            db.session.add(new_history)
+            db.session.commit()
+            
+            return redirect(url_for("history_detail", history_id=new_history.id))
         except Exception as e:
-            flash(f"Error: {e}", "danger")
+            flash(f"Error: {str(e)}", "danger")
 
-    with sqlite3.connect(DB_FILE) as conn:
-        c = conn.cursor()
-        c.execute(
-            "SELECT id, filename, created_at FROM history WHERE user_id = ? ORDER BY created_at DESC",
-            (session["user_id"],),
-        )
-        rows = c.fetchall()
-    history = [{"id": r[0], "filename": r[1], "created_at": r[2]} for r in rows]
+    history = History.query.filter_by(user_id=session["user_id"]).order_by(History.created_at.desc()).all()
     return render_template("upload.html", history=history)
 
-# ---- History ----
 @app.route("/history")
 def history_list():
     if "user_id" not in session:
         return redirect(url_for("login"))
-    with sqlite3.connect(DB_FILE) as conn:
-        c = conn.cursor()
-        c.execute(
-            "SELECT id, filename, created_at FROM history WHERE user_id = ? ORDER BY created_at DESC",
-            (session["user_id"],),
-        )
-        rows = c.fetchall()
-    history = [{"id": r[0], "filename": r[1], "created_at": r[2]} for r in rows]
+    history = History.query.filter_by(user_id=session["user_id"]).order_by(History.created_at.desc()).all()
     return render_template("history.html", history=history)
 
 @app.route("/history/<int:history_id>")
 def history_detail(history_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
-    with sqlite3.connect(DB_FILE) as conn:
-        c = conn.cursor()
-        c.execute(
-            "SELECT filename, clause, risks, summary, created_at FROM history WHERE id = ? AND user_id = ?",
-            (history_id, session["user_id"]),
-        )
-        row = c.fetchone()
-    if not row:
-        return "Record not found", 404
-    filename, clause, risks, summary, created_at = row
+    
+    item = History.query.filter_by(id=history_id, user_id=session["user_id"]).first_or_404()
+    
     return render_template(
         "result.html",
-        filename=filename,
-        clause_result=clause,
-        risk_result=risks,
-        summary_result=summary,
-        uploaded_at=created_at,
+        filename=item.filename,
+        clause_result=item.clause,
+        risk_result=item.risks,
+        summary_result=item.summary,
+        uploaded_at=item.created_at.strftime("%Y-%m-%d %H:%M:%S"),
     )
 
 @app.route("/history/delete/<int:history_id>", methods=["POST"])
 def delete_history(history_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
-    with sqlite3.connect(DB_FILE) as conn:
-        c = conn.cursor()
-        c.execute("DELETE FROM history WHERE id = ? AND user_id = ?", (history_id, session["user_id"]))
-        conn.commit()
-    flash("🗑️ Analysis deleted.", "success")
+    
+    item = History.query.filter_by(id=history_id, user_id=session["user_id"]).first()
+    if item:
+        db.session.delete(item)
+        db.session.commit()
+        flash("🗑️ Analysis deleted.", "success")
+    
     return redirect(url_for("history_list"))
 
 if __name__ == "__main__":
     app.run(debug=True)
-

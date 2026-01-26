@@ -1,76 +1,106 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome - ClauseWise</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <style>
-    body {
-      background: linear-gradient(to right, #f9f9f9, #ffffff);
-    }
-    .hero-section {
-      min-height: 90vh;
-      display: flex;
-      align-items: center;
-    }
-    .fade-in {
-      opacity: 0;
-      animation: fadeIn 1.5s forwards;
-    }
-    @keyframes fadeIn {
-      to { opacity: 1; }
-    }
-    .brand-highlight {
-      color: #FFD700; /* Gold accent */
-    }
-  </style>
-</head>
-<body>
-  <!-- Navbar -->
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow">
-    <div class="container">
-      <a class="navbar-brand fw-bold" href="#">ClauseWise</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ms-auto">
-          <li class="nav-item"><a class="nav-link" href="#">Home</a></li>
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('about') }}">About Us</a></li>
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('login') }}">Login</a></li>
-          <li class="nav-item"><a class="btn btn-warning ms-2" href="{{ url_for('signup') }}">Sign Up</a></li>
-        </ul>
-      </div>
-    </div>
-  </nav>
+{% extends "base.html" %}
 
-  <!-- Hero Section -->
-  <section class="hero-section">
-    <div class="container">
-      <div class="row align-items-center">
-        <!-- Left Text -->
-        <div class="col-md-6 fade-in">
-          <h1 class="display-4 fw-bold">
-            Welcome to <span class="brand-highlight">ClauseWise</span>
-          </h1>
-          <p class="lead text-muted">
-            Your AI-powered legal document analysis assistant
-          </p>
-          <a href="{{ url_for('signup') }}" class="btn btn-warning btn-lg mt-3">
-            <i class="bi bi-lightbulb"></i> Get Started
+{% block content %}
+<section class="hero-section py-5 position-relative overflow-hidden"
+  style="min-height: 80vh; display: flex; align-items: center;">
+  <!-- Abstract background shape -->
+  <div class="position-absolute"
+    style="top: -10%; right: -10%; width: 500px; height: 500px; background: radial-gradient(circle, rgba(56, 189, 248, 0.1) 0%, transparent 70%); border-radius: 50%; z-index: -1;">
+  </div>
+
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-lg-6 animate-fade-in-up">
+        <h1 class="display-3 fw-bold mb-4">
+          Legal Intelligence <br>
+          <span class="text-gradient">Simplified.</span>
+        </h1>
+        <p class="lead text-muted mb-5 pe-lg-5">
+          Harness the power of AI to analyze, decode, and summarize complex legal documents in seconds. Secure,
+          accurate, and insanely fast.
+        </p>
+        <div class="d-flex gap-3">
+          <a href="{{ url_for('signup') }}" class="btn btn-premium btn-lg px-5 py-3">
+            <i class="bi bi-lightning-charge-fill me-2"></i> Start Free
+          </a>
+          <a href="{{ url_for('about') }}" class="btn btn-outline-light btn-lg px-4 py-3 border-secondary">
+            Learn More
           </a>
         </div>
 
-        <!-- Right Image -->
-        <div class="col-md-6 text-center fade-in">
-          <img src="{{ url_for('static', filename='home.png') }}" 
-               alt="Legal Documents" class="img-fluid rounded shadow-lg">
+        <div class="mt-5 d-flex align-items-center gap-4 text-muted small">
+          <div class="d-flex align-items-center"><i class="bi bi-shield-check me-2 text-success"></i> Corporate Grade
+            Security</div>
+          <div class="d-flex align-items-center"><i class="bi bi-cpu me-2 text-info"></i> Llama 3 Powered</div>
+        </div>
+      </div>
+
+      <div class="col-lg-6 mt-5 mt-lg-0 animate-fade-in-up" style="animation-delay: 0.2s;">
+        <div class="glass-card position-relative p-2 overflow-hidden" style="border-radius: 2rem;">
+          <img src="{{ url_for('static', filename='hero_bg.png') }}" alt="Hero Image"
+            class="img-fluid rounded-4 shadow-2-strong"
+            style="filter: brightness(0.8); transition: transform 0.5s ease;">
+
+          <!-- Floating Stat Card -->
+          <div class="glass-card position-absolute bottom-0 end-0 m-4 p-3 d-flex align-items-center gap-3 border-0"
+            style="background: rgba(15, 23, 42, 0.9); border-radius: 1rem;">
+            <div class="bg-primary rounded-circle p-2 d-flex align-items-center justify-content-center"
+              style="width: 45px; height: 45px;">
+              <i class="bi bi-file-earmark-text text-white"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-white small">99.9% Accuracy</div>
+              <div class="text-muted" style="font-size: 0.7rem;">AI Verification Engine</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<section class="py-5 mt-5">
+  <div class="container text-center mb-5 animate-fade-in-up">
+    <h2 class="fw-bold">Why Choose ClauseWise?</h2>
+    <p class="text-muted lead">The most advanced legal tech stack for modern professionals.</p>
+  </div>
+
+  <div class="container">
+    <div class="row g-4 justify-content-center">
+      <div class="col-md-4 animate-fade-in-up" style="animation-delay: 0.1s;">
+        <div class="glass-card h-100 text-center border-0 hover-lift">
+          <div class="text-primary mb-4" style="font-size: 2.5rem;"><i class="bi bi-magic"></i></div>
+          <h4 class="fw-bold mb-3">AI Analysis</h4>
+          <p class="text-muted small">Instant clause-by-clause breakdown identifying critical obligations and rights.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4 animate-fade-in-up" style="animation-delay: 0.2s;">
+        <div class="glass-card h-100 text-center border-0 hover-lift">
+          <div class="text-danger mb-4" style="font-size: 2.5rem;"><i class="bi bi-shield-exclamation"></i></div>
+          <h4 class="fw-bold mb-3">Risk Detection</h4>
+          <p class="text-muted small">Our engine automatically flags potential legal pitfalls and compliance issues.</p>
+        </div>
+      </div>
+      <div class="col-md-4 animate-fade-in-up" style="animation-delay: 0.3s;">
+        <div class="glass-card h-100 text-center border-0 hover-lift">
+          <div class="text-gold mb-4" style="font-size: 2.5rem;"><i class="bi bi-journals"></i></div>
+          <h4 class="fw-bold mb-3">Smart Summary</h4>
+          <p class="text-muted small">Condense hundreds of pages into executive summaries without losing detail.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hover-lift {
+    transition: all 0.3s ease;
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-10px);
+    background: rgba(255, 255, 255, 0.08);
+  }
+</style>
+{% endblock %}

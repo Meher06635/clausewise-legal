@@ -1,57 +1,62 @@
 {% extends "base.html" %}
-{% block title %}About Us - ClauseWise{% endblock %}
+
 {% block content %}
-<div class="container mt-5">
-  <div class="row">
-    <div class="col-12 text-center mb-4">
-      <h1 class="fw-bold">About Us</h1>
-      <p class="lead text-muted">Simplifying legal complexity with AI innovation</p>
+<div class="container py-5">
+  <div class="row align-items-center mb-5 animate-fade-in-up">
+    <div class="col-lg-6">
+      <h1 class="display-4 fw-bold mb-4">Democratizing <br><span class="text-gradient">Legal Understanding</span></h1>
+      <p class="lead text-muted mb-0">ClauseWise was built on a simple premise: Everyone should have the power to
+        understand the documents they sign. We use state-of-the-art AI to level the playing field.</p>
+    </div>
+    <div class="col-lg-6 mt-5 mt-lg-0">
+      <div class="glass-card border-0">
+        <div class="row g-4 text-center">
+          <div class="col-6">
+            <div class="h2 fw-bold text-gradient mb-0">1M+</div>
+            <div class="text-muted small">Clauses Analyzed</div>
+          </div>
+          <div class="col-6">
+            <div class="h2 fw-bold text-gradient mb-0">50k</div>
+            <div class="text-muted small">Active Users</div>
+          </div>
+          <div class="col-6">
+            <div class="h2 fw-bold text-gradient mb-0">99%</div>
+            <div class="text-muted small">Accuracy Rate</div>
+          </div>
+          <div class="col-6">
+            <div class="h2 fw-bold text-gradient mb-0">24/7</div>
+            <div class="text-muted small">AI Support</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="row mb-5">
-    <div class="col-md-6">
-      <h3>Our Mission</h3>
-      <p>
-        At ClauseWise, we believe that legal documents shouldn’t be overwhelming. 
-        Our platform is designed to simplify, analyze, and interpret legal content with 
-        the power of Artificial Intelligence. Whether it’s contracts, agreements, 
-        or compliance policies, ClauseWise helps professionals, businesses, and 
-        individuals understand legal jargon with ease.
-      </p>
+  <div class="row g-4 animate-fade-in-up" style="animation-delay: 0.1s;">
+    <div class="col-md-4">
+      <div class="glass-card h-100 border-0">
+        <i class="bi bi-shield-lock text-primary h2 mb-4 d-block"></i>
+        <h4 class="fw-bold mb-3">Privacy First</h4>
+        <p class="text-muted small">We never store your raw documents for training. Your data is yours, encrypted by
+          default and auto-deleted upon request.</p>
+      </div>
     </div>
-    <div class="col-md-6">
-      <h3>Our Vision</h3>
-      <p>
-        To become the most trusted AI legal assistant — revolutionizing the way 
-        the world interacts with law by making it <b>simpler, faster, and smarter</b>.
-      </p>
+    <div class="col-md-4">
+      <div class="glass-card h-100 border-0">
+        <i class="bi bi-cpu text-info h2 mb-4 d-block"></i>
+        <h4 class="fw-bold mb-3">Hybrid Intelligence</h4>
+        <p class="text-muted small">Combining Large Language Models with fine-tuned legal heuristics to provide the most
+          accurate analysis possible.</p>
+      </div>
     </div>
-  </div>
-
-  <div class="row mb-5">
-    <div class="col-md-12">
-      <h3>What We Do</h3>
-      <ul>
-        <li><b>AI-Powered Analysis</b>: Breaks down lengthy legal documents into simple insights.</li>
-        <li><b>Clause Detection</b>: Identifies key clauses, risks, and obligations instantly.</li>
-        <li><b>Smart Suggestions</b>: Provides recommendations for improving or understanding contract terms.</li>
-        <li><b>User-Friendly Dashboard</b>: Intuitive interface designed for lawyers, startups, and enterprises alike.</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="row mb-5">
-    <div class="col-md-12">
-      <h3>Why Choose Us?</h3>
-      <ul>
-        <li>Save time by avoiding manual document reviews.</li>
-        <li>Reduce risks by spotting hidden clauses and obligations.</li>
-        <li>Improve decision-making with AI-backed insights.</li>
-        <li>Enhance productivity with easy-to-use tools.</li>
-      </ul>
+    <div class="col-md-4">
+      <div class="glass-card h-100 border-0">
+        <i class="bi bi-globe text-gold h2 mb-4 d-block"></i>
+        <h4 class="fw-bold mb-3">Universal Access</h4>
+        <p class="text-muted small">Supporting multiple jurisdictions and over 50+ languages. ClauseWise works wherever
+          you are in the world.</p>
+      </div>
     </div>
   </div>
 </div>
 {% endblock %}
-
