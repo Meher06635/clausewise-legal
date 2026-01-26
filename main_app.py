@@ -8,11 +8,14 @@ from groq import Groq
 import fitz  # PyMuPDF
 from docx import Document
 from auth import login_user, signup_user, logout_user, is_logged_in
-from models import db, User, History
-from app import app
+from models import User, History
+from database import db_session, init_db
 from datetime import datetime
 
 load_dotenv()
+
+# --- Initialize Database ---
+init_db()
 
 # --- Page Config ---
 st.set_page_config(
@@ -278,14 +281,31 @@ else:
                          s.write("Finalizing executive brief...")
                          sm = groq_analyze(f"100-word summary:\n{text}")
                          
-                         with app.app_context():
-                             new_h = History(user_id=st.session_state["user_id"], filename=uf.name, clause=c, risks=r, summary=sm)
-                             db.session.add(new_h)
-                             db.session.commit()
+                         new_h = History(user_id=st.session_state["user_id"], filename=uf.name, clause=c, risks=r, summary=sm)
+                         db_session.add(new_h)
+                         db_session.commit()
                          s.update(label="Analysis Sequence Complete", state="complete")
                      
+                     st.write("✅ Analysis successfully processed and saved to your history.")
+                     st.session_state["current_analysis"] = {
+                         "filename": uf.name,
+                         "clause": c,
+                         "risks": r,
+                         "summary": sm
+                     }
                      if lottie_success: st_lottie(lottie_success, height=150, key="v3_success")
                      st.balloons()
+
+             if "current_analysis" in st.session_state:
+                 res = st.session_state["current_analysis"]
+                 st.markdown(f"### Results: {res['filename']}")
+                 col_r1, col_r2, col_r3 = st.tabs(["Summary", "Clauses", "Risks"])
+                 with col_r1: st.write(res["summary"])
+                 with col_r2: st.write(res["clause"])
+                 with col_r3: st.warning(res["risks"])
+                 if st.button("Clear Results"):
+                     del st.session_state["current_analysis"]
+                     st.rerun()
              st.markdown("</div>", unsafe_allow_html=True)
         
         with col2:
@@ -298,18 +318,17 @@ else:
              st.markdown("</div>", unsafe_allow_html=True)
 
     elif selected == "History":
-        with app.app_context():
-            hist = History.query.filter_by(user_id=st.session_state["user_id"]).order_by(History.created_at.desc()).all()
-            if not hist: st.info("Nexus empty. Perform an analysis in the Lab.")
-            for h in hist:
-                st.markdown(f"<div class='glass-card' style='padding: 2rem;'>", unsafe_allow_html=True)
-                ca1, ca2 = st.columns([5, 1])
-                ca1.markdown(f"#### {h.filename}")
-                ca1.markdown(f"<p style='color: #4b5563; font-size: 0.85rem;'>PROCESSED: {h.created_at.strftime('%Y-%m-%d %H:%M')}</p>", unsafe_allow_html=True)
-                if ca2.button("DELETE", key=f"v3_del_{h.id}"):
-                    db.session.delete(h)
-                    db.session.commit()
-                    st.rerun()
+        hist = History.query.filter_by(user_id=st.session_state["user_id"]).order_by(History.created_at.desc()).all()
+        if not hist: st.info("Nexus empty. Perform an analysis in the Lab.")
+        for h in hist:
+            st.markdown(f"<div class='glass-card' style='padding: 2rem;'>", unsafe_allow_html=True)
+            ca1, ca2 = st.columns([5, 1])
+            ca1.markdown(f"#### {h.filename}")
+            ca1.markdown(f"<p style='color: #4b5563; font-size: 0.85rem;'>PROCESSED: {h.created_at.strftime('%Y-%m-%d %H:%M')}</p>", unsafe_allow_html=True)
+            if ca2.button("DELETE", key=f"v3_del_{h.id}"):
+                db_session.delete(h)
+                db_session.commit()
+                st.rerun()
                 
                 with st.expander("DECODE DATA"):
                     st.markdown("<h5 style='color: #0ea5e9;'>Executive Brief</h5>", unsafe_allow_html=True)
